@@ -21,7 +21,7 @@ esphome:
 
 external_components:
   # renovate: branch=main
-  - source: github://laberning/home_io_control@7a972d558d16662b03a7ecde3242340dd01ebaf2
+  - source: github://laberning/home_io_control@2990258d893d42ecb6f7c8a7b119b97086ae30c6
     components: [home_io_control]
 
 logger:
