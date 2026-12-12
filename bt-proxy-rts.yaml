@@ -27,7 +27,7 @@ external_components:
   # renovate: branch=main
   - source: github://NicoIIT/esphome-ble_adv_proxy@a6bd7d1d9709c1afd5e5e32eb076a010fb734a26
   # renovate: branch=master
-  - source: github://leonardpitzu/esphome_somfy@7ea7b5a47760f846bd0f97d710caf0de0ec2b737
+  - source: github://leonardpitzu/esphome_somfy@69207d11c303d2ead652b71c6f18e70758283593
     components: [somfy]
 
 # Enable logging
