@@ -25,7 +25,7 @@ esp32:
 
 external_components:
   # renovate: branch=main
-  - source: github://NicoIIT/esphome-ble_adv_proxy@a6bd7d1d9709c1afd5e5e32eb076a010fb734a26
+  - source: github://NicoIIT/esphome-ble_adv_proxy@bd126653373c08f22d7920fb7ea458451607d87d
   # renovate: branch=master
   - source: github://leonardpitzu/esphome_somfy@yaml-covers-final
     components: [somfy]
