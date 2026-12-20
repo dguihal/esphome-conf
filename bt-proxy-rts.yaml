@@ -8,6 +8,7 @@ substitutions:
   cc1101_cs_gpio: "GPIO02"          # CC1101 CSN (Pin 4)
   cc1101_transmitter_gpio: "GPIO05" # CC1101 GDO0 (Pin 3)
   cc1101_receiver_gpio: "GPIO23"    # CC1101 GDO2 (Pin 8)
+  rts_frequency: 433.42MHz
 
 packages:
   base: !include common/base.yaml
@@ -15,6 +16,11 @@ packages:
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
+  min_version: 2026.10.0   # cc1101 + ir_rf_proxy + multi-instance remote_*
+  on_boot:
+    priority: -100
+    then:
+      - cc1101.begin_rx: radio   # keep the CC1101 in permanent OOK RX
 
 esp32:
   board: esp32-c6-devkitc-1
@@ -26,9 +32,6 @@ esp32:
 external_components:
   # renovate: branch=main
   - source: github://NicoIIT/esphome-ble_adv_proxy@bd126653373c08f22d7920fb7ea458451607d87d
-  # renovate: branch=master
-  - source: github://leonardpitzu/esphome_somfy@yaml-covers-final
-    components: [somfy]
 
 # Enable logging
 logger:
@@ -62,19 +65,6 @@ sensor:
     filters:
       - throttle: 10min
 
-text_sensor:
-  - platform: template
-    id: somfy_rx_last
-    name: "Detected Somfy Remote"
-    icon: "mdi:remote"
-
-button:
-  - platform: template
-    id: program_livingroom_door
-    name: "Prog Volet salon"
-    entity_category: config
-    icon: "mdi:button-cursor"
-
 # --- Backlight: BL is on GPIO22 via transistor on this board ---
 output:
   - platform: ledc
@@ -102,52 +92,49 @@ spi:
   miso_pin: ${spi_miso_gpio}
 
 cc1101:
-  id: my_cc1101
-  frequency: 433.42MHz
+  id: radio
+  frequency: ${rts_frequency}
+  modulation_type: ASK/OOK
   cs_pin: ${cc1101_cs_gpio}
 
+# TX: remote_transmitter bit-bangs GDO0; on_transmit/on_complete switch the
+# CC1101 between TX and RX around every burst.
 remote_transmitter:
-  pin:
-    number: ${cc1101_transmitter_gpio}
-    mode:
-      output: true
-  id: transmitter_somfy
-  non_blocking: true
-  carrier_duty_percent: 100%
-  on_transmit:
-    then:
-      - cc1101.begin_tx
-  on_complete:
-    then:
-      - cc1101.begin_rx
+  - id: tx
+    pin: ${cc1101_transmitter_gpio}
+    carrier_duty_percent: 100%   # required for RF transmission
+    non_blocking: true
+    on_transmit:
+      then:
+        - cc1101.begin_tx: radio
+    on_complete:
+      then:
+        - cc1101.begin_rx: radio
 
+# RX: OOK baseband on GDO2. No built-in decoder runs here: raw bursts are
+# forwarded by ir_rf_proxy and decoded in Home Assistant. Uncomment
+# `dump: raw` to log every captured burst.
 remote_receiver:
-  pin: ${cc1101_receiver_gpio}
-  id: receiver_somfy
+  - id: rx
+    pin:
+      number: ${cc1101_receiver_gpio}
+      mode: input
+    # RTS shortest pulse is one half-bit (604 us); with 25% tolerance it can
+    # measure as low as ~453 us, so 400us drops noise spikes but never RTS.
+    filter: 400us
+    # dump: raw
 
-somfy:
-  - id: rts_radio
-    type: rts
-    remote_transmitter: transmitter_somfy
-    remote_receiver: receiver_somfy
-
-cover:
-  - platform: somfy
-    type: rts
-    id: baie_salon
-    name: "Volet salon"
-    device_class: shutter
-    open_duration: 27s   # A tuner
-    close_duration: 23s  # A tuner
-    somfy_id: rts_radio
-
-    storage_key: !secret transmitter_baie_salon_storage_key # For rolling code
-
-    # The transmitter identity for this ESPHome device (hex)
-    remote_code: !secret transmitter_baie_salon_remote_id
-
-    prog_button: program_livingroom_door
-    # Always updated on successful decode (used to learn remotes)
-    detected_remote: somfy_rx_last
-    # Physical remotes that should be allowed to sync/control this cover
-    allowed_remotes: !secret baie_salon_physical_remote_ids
+# Native radio_frequency entities for HA. Transmitter: used by the
+# rts_gateway integration (radio_frequency.async_send_command).
+# Receiver: HA 2026.12+ only — older versions silently drop receive events.
+radio_frequency:
+  - platform: ir_rf_proxy
+    id: rf_tx
+    name: "Radio 433.42 MHz"
+    frequency: ${rts_frequency}
+    remote_transmitter_id: tx
+  - platform: ir_rf_proxy
+    id: rf_rx
+    name: "Radio 433.42 MHz RX"
+    frequency: ${rts_frequency}   # REQUIRED: HA filters receivers by range; 0 matches nothing
+    remote_receiver_id: rx
