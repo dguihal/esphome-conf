@@ -25,17 +25,25 @@ revue manuelle. La branche suivie est indiquée par le commentaire
 
 ## 🏗 Projets Actuels
 
-### 1. Volet Somfy RTS + Ventilateur plafonnier Mantra
+### 1. Proxy BLE + passerelle Somfy RTS
 
 Fichier: [bt-proxy-rts.yaml](bt-proxy-rts.yaml)
 
 **Matériel :**
 
 - Carte : `ESP32-C6-LCD-1.47` [Waveshare Wiki](https://www.waveshare.com/wiki/ESP32-C6-LCD-1.47) / [Schématique](docs/ESP32-C6-LCD-1.47_schematics.pdf)
-- Radio : `CC1101` (433MHz) [Doc produit](docs/cc1101.md)
-- Composants:
-  - [leonardpitzu/somfy_cover](https://github.com/leonardpitzu/somfy_cover)
+- Radio : `CC1101` (433,42 MHz) [Doc produit](docs/cc1101.md)
+- Composants et intégrations :
   - [NicoIIT/esphome-ble_adv_proxy](https://github.com/NicoIIT/esphome-ble_adv_proxy)
+  - Composants ESPHome natifs `cc1101`, `remote_transmitter`, `remote_receiver` et `ir_rf_proxy`
+  - [rettelx/HA-RTS-Gateway](https://github.com/rettelx/HA-RTS-Gateway) pour Home Assistant
+
+Le module n'embarque plus le décodage ni la gestion des codes roulants Somfy.
+ESPHome expose à Home Assistant deux entités radio à 433,42 MHz : une pour
+l'émission et une pour la réception des trames brutes. L'intégration
+`HA-RTS-Gateway` effectue le décodage RTS et pilote les volets depuis Home
+Assistant. Cette configuration nécessite ESPHome `2026.10.0` minimum et Home
+Assistant `2026.12` minimum pour exploiter la réception radio.
 
 **Câblage (SPI) :**
 
